@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>20-in-1 YouTube Uploader (Browser Edition)</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #171a21;
+      --border: #2a2f3a;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #ff2d55;
+      --accent-hover: #e02247;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 16px 14px 60px; background: var(--bg); color: var(--text); line-height: 1.45; }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { margin: 0 0 4px; font-size: 22px; }
+    h2 { margin: 0 0 10px; font-size: 16px; }
+    .sub { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    label { display: block; font-size: 13px; color: #d1d5db; margin: 10px 0 5px; font-weight: 500; }
+    input[type="text"], textarea, select, input[type="file"] {
+      width: 100%; padding: 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f1115; color: #fff; font-size: 14px;
+    }
+    textarea { resize: vertical; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row > * { flex: 1; min-width: 140px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 10px 14px; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary { width: 100%; background: var(--accent); color: #fff; margin-top: 14px; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:disabled { background: #555; cursor: not-allowed; }
+    .btn-secondary { background: #262c38; color: #fff; }
+    .btn-danger { background: #3b1d22; color: #fca5a5; padding: 6px 10px; font-size: 12px; }
+    .btn-sm { padding: 7px 11px; font-size: 12px; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; background: #232833; color: #d1d5db;
+    }
+    .badge-ok { background: rgba(34, 197, 94, 0.2); color: var(--ok); }
+    .badge-warn { background: rgba(245, 158, 11, 0.2); color: var(--warn); }
+    .badge-err { background: rgba(239, 68, 68, 0.2); color: var(--err); }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .code-inline {
+      background: #0f1115; padding: 2px 6px; border-radius: 5px;
+      border: 1px solid var(--border); font-family: monospace; font-size: 12px; color: #93c5fd;
+      word-break: break-all;
+    }
+    .ch-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px; margin-top: 8px; border-radius: 10px;
+      background: #12151b; border: 1px solid var(--border);
+    }
+    .ch-item img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #2a2f3a; }
+    .ch-meta { flex: 1; min-width: 0; }
+    .ch-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ch-sub { font-size: 11px; color: var(--muted); }
+    .res-item {
+      padding: 10px; margin-top: 8px; border-radius: 10px;
+      background: #12151b; border: 1px solid var(--border);
+    }
+    .res-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .bar { height: 6px; background: #232833; border-radius: 999px; overflow: hidden; margin-top: 7px; }
+    .fill { height: 100%; background: var(--accent); transition: width 0.2s; }
+    .link { font-size: 13px; margin-top: 6px; word-break: break-all; }
+    .link a { color: #60a5fa; text-decoration: none; }
+    .err-text { font-size: 12px; color: #fca5a5; margin-top: 5px; }
+    .empty { font-size: 13px; color: var(--muted); padding: 10px; border: 1px dashed var(--border); border-radius: 8px; margin-top: 8px; }
+    .warn-box {
+      background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 9px; padding: 10px 12px; font-size: 12px; color: #fde68a; margin-bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>20-in-1 YouTube Uploader</h1>
+    <p class="sub">Static HTML (Render / Netlify / GitHub Pages ready) — seedha browser se YouTube connect & upload.</p>
+
+    <div class="warn-box">
+      <strong>1-Time Google Setup (Zaroori):</strong><br/>
+      Google Cloud Console → <em>OAuth client ID (Web application)</em> mein <strong>Authorized JavaScript origins</strong> ke andar apna exact site URL daalo:
+      <span class="code-inline" id="originText"></span>
+      <br/>1 Client ID se roz max ~6 uploads hote hain. <strong>20 channels/day</strong> ke liye niche up to 4 Client IDs save kar sakte ho.
+    </div>
+
+    <!-- Step 1: OAuth Client IDs -->
+    <div class="card">
+      <div class="row" style="justify-content: space-between; align-items: center;">
+        <h2 style="margin:0;">1. Google OAuth Client IDs</h2>
+        <span class="badge" id="clientCountBadge">0 saved</span>
+      </div>
+      <div class="hint">Format: <code>123456789-xxxx.apps.googleusercontent.com</code> (Sirf Client ID daalo, Secret ki zaroorat nahi.)</div>
+      <label for="newClientId">Add Client ID</label>
+      <div class="row">
+        <input type="text" id="newClientId" placeholder="Paste Google OAuth Client ID here" style="flex:3;" />
+        <button type="button" class="btn btn-secondary" onclick="addClientId()" style="flex:1;">+ Save</button>
+      </div>
+      <div id="clientList"></div>
+    </div>
+
+    <!-- Step 2: Connected Channels -->
+    <div class="card">
+      <div class="row" style="justify-content: space-between; align-items: center;">
+        <h2 style="margin:0;">2. Connected YouTube Channels <span class="badge" id="chCountBadge">0 / 20+</span></h2>
+      </div>
+      <div class="row" style="margin-top: 10px;">
+        <select id="connectClientSelect" style="flex:2;"></select>
+        <button type="button" class="btn btn-secondary" onclick="connectChannel()" style="flex:1.4;">+ Connect Channel</button>
+      </div>
+      <div class="hint">Static hosting pe login token ~1 ghante chalta hai. Expire hone pe bas <strong>Reconnect</strong> daba dena.</div>
+      <div class="row" style="margin-top:10px; gap:6px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAllChannels(true)">Select All</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAllChannels(false)">Deselect All</button>
+      </div>
+      <div id="channelsList"></div>
+    </div>
+
+    <!-- Step 3: Upload Form -->
+    <div class="card">
+      <h2>3. Upload Video to All Selected Channels</h2>
+      <label for="videoInput">Video File (.mp4, .mov, .mkv)</label>
+      <input type="file" id="videoInput" accept="video/*" />
+
+      <label for="titleInput">Title *</label>
+      <input type="text" id="titleInput" maxlength="100" placeholder="Enter video title" />
+
+      <label for="descInput">Description</label>
+      <textarea id="descInput" rows="3" placeholder="Enter description"></textarea>
+
+      <div class="row">
+        <div>
+          <label for="tagsInput">Tags (comma separated)</label>
+          <input type="text" id="tagsInput" placeholder="shorts, viral, hindi" />
+        </div>
+        <div>
+          <label for="privacySelect">Privacy</label>
+          <select id="privacySelect">
+            <option value="private">Private (Safe default)</option>
+            <option value="unlisted">Unlisted</option>
+            <option value="public">Public</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary" id="uploadBtn" onclick="startBatchUpload()">
+        Upload to Selected Channels
+      </button>
+      <div id="uploadMsg" class="hint"></div>
+    </div>
+
+    <!-- Step 4: Results & All Links -->
+    <div class="card" id="resultsCard" style="display:none;">
+      <div class="row" style="justify-content: space-between; align-items: center;">
+        <h2 style="margin:0;">4. Upload Status & All Links</h2>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="copyAllLinks()">Copy All Links</button>
+      </div>
+      <div id="resultsList"></div>
+      <label for="allLinksBox" style="margin-top:12px;">All Uploaded YouTube Links</label>
+      <textarea id="allLinksBox" rows="6" readonly placeholder="Links will appear here..."></textarea>
+    </div>
+  </div>
+
+  <script>
+    const SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly";
+    const LS_CLIENTS = "yt20_client_ids";
+    const LS_CHANNELS = "yt20_channels_meta";
+
+    // In-memory access tokens keyed by channel_id (Google GIS tokens expire after ~3600s)
+    const ACTIVE_TOKENS = {};
+
+    function loadClients() {
+      try { return JSON.parse(localStorage.getItem(LS_CLIENTS) || "[]"); }
+      catch { return []; }
+    }
+    function saveClients(list) {
+      localStorage.setItem(LS_CLIENTS, JSON.stringify(list));
+    }
+
+    function loadChannels() {
+      try { return JSON.parse(localStorage.getItem(LS_CHANNELS) || "[]"); }
+      catch { return []; }
+    }
+    function saveChannels(list) {
+      localStorage.setItem(LS_CHANNELS, JSON.stringify(list));
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function isTokenValid(channelId) {
+      const t = ACTIVE_TOKENS[channelId];
+      return Boolean(t && t.accessToken && Date.now() < t.expiresAt - 60000);
+    }
+
+    function renderClients() {
+      const clients = loadClients();
+      document.getElementById("clientCountBadge").textContent = `${clients.length} saved`;
+      const list = document.getElementById("clientList");
+      const sel = document.getElementById("connectClientSelect");
+
+      if (!clients.length) {
+        list.innerHTML = `<div class="empty">Abhi koi Client ID add nahi hai. Upar apna Google OAuth Client ID paste karke Save karo.</div>`;
+        sel.innerHTML = `<option value="">-- Pehle Client ID add karo --</option>`;
+        return;
+      }
+
+      list.innerHTML = clients.map((cid, idx) => `
+        <div class="ch-item">
+          <div class="ch-meta">
+            <div class="ch-title">Project ${idx + 1}</div>
+            <div class="ch-sub" style="word-break:break-all;">${escapeHtml(cid)}</div>
+          </div>
+          <button type="button" class="btn btn-danger" onclick="removeClientId(${idx})">Remove</button>
+        </div>
+      `).join("");
+
+      sel.innerHTML = clients.map((cid, idx) =>
+        `<option value="${escapeHtml(cid)}">Project ${idx + 1} (${escapeHtml(cid.slice(0, 14))}...)</option>`
+      ).join("");
+    }
+
+    function addClientId() {
+      const input = document.getElementById("newClientId");
+      const val = input.value.trim();
+      if (!val || !val.includes(".apps.googleusercontent.com")) {
+        alert("Valid Google OAuth Client ID daalo (ending with .apps.googleusercontent.com)");
+        return;
+      }
+      const clients = loadClients();
+      if (!clients.includes(val)) {
+        clients.push(val);
+        saveClients(clients);
+      }
+      input.value = "";
+      renderClients();
+    }
+
+    function removeClientId(idx) {
+      const clients = loadClients();
+      clients.splice(idx, 1);
+      saveClients(clients);
+      renderClients();
+    }
+
+    function renderChannels() {
+      const channels = loadChannels();
+      document.getElementById("chCountBadge").textContent = `${channels.length} connected`;
+      const list = document.getElementById("channelsList");
+
+      if (!channels.length) {
+        list.innerHTML = `<div class="empty">Koi channel connected nahi hai. Upar <strong>+ Connect Channel</strong> daba kar apne 20+ channels ek-ek karke connect karo.</div>`;
+        return;
+      }
+
+      list.innerHTML = channels.map((ch, idx) => {
+        const active = isTokenValid(ch.channel_id);
+        return `
+          <div class="ch-item">
+            <input type="checkbox" class="ch-check" value="${escapeHtml(ch.channel_id)}" checked />
+            ${ch.thumbnail ? `<img src="${escapeHtml(ch.thumbnail)}" alt="" />` : ""}
+            <div class="ch-meta">
+              <div class="ch-title">${idx + 1}. ${escapeHtml(ch.title)}</div>
+              <div class="ch-sub">
+                ${active
+                  ? `<span class="badge badge-ok">Ready</span>`
+                  : `<span class="badge badge-warn">Reconnect needed</span>`}
+              </div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" data-client="${escapeHtml(ch.client_id)}" data-channel="${escapeHtml(ch.channel_id)}" onclick="reconnectChannel(this.dataset.client, this.dataset.channel)">Reconnect</button>
+            <button type="button" class="btn btn-danger" data-channel="${escapeHtml(ch.channel_id)}" onclick="removeChannel(this.dataset.channel)">✕</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function toggleAllChannels(state) {
+      document.querySelectorAll(".ch-check").forEach(cb => cb.checked = state);
+    }
+
+    function removeChannel(channelId) {
+      const channels = loadChannels().filter(c => c.channel_id !== channelId);
+      saveChannels(channels);
+      delete ACTIVE_TOKENS[channelId];
+      renderChannels();
+    }
+
+    function connectChannel() {
+      const clientId = document.getElementById("connectClientSelect").value;
+      if (!clientId) {
+        alert("Pehle Step 1 mein apna Google OAuth Client ID save karo.");
+        return;
+      }
+      requestToken(clientId);
+    }
+
+    function reconnectChannel(clientId, expectedId) {
+      if (!clientId) {
+        alert("Is channel ka Client ID missing hai.");
+        return;
+      }
+      requestToken(clientId, expectedId);
+    }
+
+    function requestToken(clientId) {
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        alert("Google login library abhi load nahi hui. Internet check karo aur 2 second baad try karo.");
+        return;
+      }
+      const tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: SCOPES,
+        prompt: "select_account consent",
+        callback: async (resp) => {
+          if (resp.error) {
+            alert("Google Connect Error: " + (resp.error_description || resp.error));
+            return;
+          }
+          try {
+            const chRes = await fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", {
+              headers: { Authorization: "Bearer " + resp.access_token }
+            });
+            const chData = await chRes.json();
+            if (!chRes.ok || !chData.items || !chData.items.length) {
+              alert("Is Google account pe koi YouTube channel nahi mila.");
+              return;
+            }
+            const ch = chData.items[0];
+            const cid = ch.id;
+            const title = ch.snippet.title || cid;
+            const thumb = ch.snippet.thumbnails?.default?.url || "";
+
+            ACTIVE_TOKENS[cid] = {
+              accessToken: resp.access_token,
+              expiresAt: Date.now() + (Number(resp.expires_in || 3500) * 1000)
+            };
+
+            const channels = loadChannels();
+            const existingIdx = channels.findIndex(x => x.channel_id === cid);
+            const record = { channel_id: cid, title, thumbnail: thumb, client_id: clientId };
+            if (existingIdx >= 0) channels[existingIdx] = record;
+            else channels.push(record);
+            saveChannels(channels);
+            renderChannels();
+          } catch (e) {
+            alert("Channel fetch failed: " + e.message);
+          }
+        }
+      });
+      tokenClient.requestAccessToken();
+    }
+
+    function uploadSingleVideo(accessToken, file, metadata, onProgress) {
+      return new Promise(async (resolve, reject) => {
+        try {
+          // Step 1: Start resumable upload session
+          const initRes = await fetch(
+            "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+            {
+              method: "POST",
+              headers: {
+                Authorization: "Bearer " + accessToken,
+                "Content-Type": "application/json; charset=UTF-8",
+                "X-Upload-Content-Length": String(file.size),
+                "X-Upload-Content-Type": file.type || "video/*"
+              },
+              body: JSON.stringify(metadata)
+            }
+          );
+
+          if (!initRes.ok) {
+            const errTxt = await initRes.text();
+            return reject(new Error(errTxt || ("HTTP " + initRes.status)));
+          }
+
+          const uploadUrl = initRes.headers.get("Location");
+          if (!uploadUrl) return reject(new Error("YouTube ne upload URL return nahi kiya."));
+
+          // Step 2: Upload video binary with progress tracking
+          const xhr = new XMLHttpRequest();
+          xhr.open("PUT", uploadUrl, true);
+          xhr.setRequestHeader("Content-Type", file.type || "video/*");
+
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+          };
+
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              const data = JSON.parse(xhr.responseText);
+              resolve(data.id);
+            } else {
+              reject(new Error(xhr.responseText || ("Upload failed HTTP " + xhr.status)));
+            }
+          };
+          xhr.onerror = () => reject(new Error("Network/CORS error during upload."));
+          xhr.send(file);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    async function startBatchUpload() {
+      const fileInput = document.getElementById("videoInput");
+      const title = document.getElementById("titleInput").value.trim();
+      const description = document.getElementById("descInput").value.trim();
+      const tags = document.getElementById("tagsInput").value.split(",").map(t => t.trim()).filter(Boolean);
+      const privacy = document.getElementById("privacySelect").value;
+      const msg = document.getElementById("uploadMsg");
+
+      if (!fileInput.files.length) { alert("Pehle video file select karo."); return; }
+      if (!title) { alert("Title zaroori hai."); return; }
+
+      const selectedIds = Array.from(document.querySelectorAll(".ch-check:checked")).map(cb => cb.value);
+      if (!selectedIds.length) { alert("Kam se kam 1 channel select karo."); return; }
+
+      const channels = loadChannels().filter(c => selectedIds.includes(c.channel_id));
+      const file = fileInput.files[0];
+
+      const resultsCard = document.getElementById("resultsCard");
+      const resultsList = document.getElementById("resultsList");
+      const allLinksBox = document.getElementById("allLinksBox");
+      const btn = document.getElementById("uploadBtn");
+
+      resultsCard.style.display = "block";
+      btn.disabled = true;
+      btn.textContent = "Uploading...";
+      msg.textContent = `Uploading to ${channels.length} channel(s)...`;
+
+      const state = channels.map(ch => ({
+        id: ch.channel_id,
+        title: ch.title,
+        status: "pending",
+        progress: 0,
+        url: "",
+        err: ""
+      }));
+
+      function drawResults() {
+        const lines = [];
+        resultsList.innerHTML = state.map(s => {
+          if (s.url) lines.push(`${s.title}: ${s.url}`);
+          const badge = s.status === "done"
+            ? `<span class="badge badge-ok">DONE</span>`
+            : s.status === "error"
+              ? `<span class="badge badge-err">ERROR</span>`
+              : s.status === "uploading"
+                ? `<span class="badge badge-warn">UPLOADING ${s.progress}%</span>`
+                : `<span class="badge">WAITING</span>`;
+          return `
+            <div class="res-item">
+              <div class="res-top">
+                <strong>${escapeHtml(s.title)}</strong>
+                ${badge}
+              </div>
+              <div class="bar"><div class="fill" style="width:${s.progress}%"></div></div>
+              ${s.url ? `<div class="link"><a href="${escapeHtml(s.url)}" target="_blank">${escapeHtml(s.url)}</a></div>` : ""}
+              ${s.err ? `<div class="err-text">${escapeHtml(s.err.slice(0, 220))}</div>` : ""}
+            </div>
+          `;
+        }).join("");
+        allLinksBox.value = lines.join("\n");
+      }
+
+      drawResults();
+
+      const metadata = {
+        snippet: { title, description, tags, categoryId: "22" },
+        status: { privacyStatus: privacy, selfDeclaredMadeForKids: false }
+      };
+
+      for (let i = 0; i < channels.length; i++) {
+        const ch = channels[i];
+        const row = state[i];
+
+        if (!isTokenValid(ch.channel_id)) {
+          row.status = "error";
+          row.err = "Token expired/missing. Pehle is channel pe 'Reconnect' dabao.";
+          drawResults();
+          continue;
+        }
+
+        row.status = "uploading";
+        drawResults();
+
+        try {
+          const videoId = await uploadSingleVideo(
+            ACTIVE_TOKENS[ch.channel_id].accessToken,
+            file,
+            metadata,
+            (pct) => { row.progress = pct; drawResults(); }
+          );
+          row.status = "done";
+          row.progress = 100;
+          row.url = `https://youtu.be/${videoId}`;
+        } catch (err) {
+          row.status = "error";
+          row.err = err.message || "Upload failed";
+        }
+        drawResults();
+      }
+
+      btn.disabled = false;
+      btn.textContent = "Upload to Selected Channels";
+      msg.textContent = "Batch complete! Upar sabhi links aa gaye hain.";
+      renderChannels();
+    }
+
+    function copyAllLinks() {
+      const box = document.getElementById("allLinksBox");
+      if (!box.value.trim()) return;
+      navigator.clipboard.writeText(box.value).then(() => alert("All links copied!"));
+    }
+
+    // Init
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("originText").textContent = window.location.origin;
+      renderClients();
+      renderChannels();
+    });
+  </script>
+</body>
+</html>
